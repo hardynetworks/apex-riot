@@ -1,0 +1,16 @@
+{
+  "name": "@apexriot/rules",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Apex Riot race engine: plain JS, no drawing. The server runs it for real; each page runs it a few steps ahead so driving feels instant.",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": { ".": { "types": "./src/index.d.ts", "import": "./src/index.js" } },
+  "scripts": {
+    "build": "node --check src/sim.js && node --check src/net.js && node --check src/series.js && node --check src/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": { "three": "0.160.0" },
+  "devDependencies": { "vitest": "^3.2.0" }
+}

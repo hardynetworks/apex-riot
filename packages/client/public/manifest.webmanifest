@@ -1,0 +1,19 @@
+{
+  "name": "Apex Riot",
+  "short_name": "Apex Riot",
+  "description": "3D kart racing for up to 12: drift, smash item boxes and race your family.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#121010",
+  "theme_color": "#121010",
+  "icons": [
+    {
+      "src": "art/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "scope": "./"
+}

@@ -1,0 +1,25 @@
+{
+  "name": "apex-riot",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Apex Riot: a 3D kart racing game for up to 12, with Grand Prix, single races, balloon battles and time trials",
+  "workspaces": [
+    "packages/rules",
+    "packages/server",
+    "packages/launcher-mock",
+    "packages/client"
+  ],
+  "scripts": {
+    "build": "npm run build -w @apexriot/rules && npm run build -w @apexriot/server && npm run build -w @apexriot/launcher-mock && npm run build -w @apexriot/client",
+    "test": "npm test -w @apexriot/rules && npm test -w @apexriot/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run build -w @apexriot/rules && concurrently -n launcher,server,client -c blue,green,magenta \"npm run dev -w @apexriot/launcher-mock\" \"npm run dev -w @apexriot/server\" \"npm run dev -w @apexriot/client\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
