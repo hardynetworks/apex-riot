@@ -6,6 +6,7 @@ import { BODIES, COLORS, DRIVERS, GLIDERS, ITEMS, ITEM_SETS, LADDERS, LEVELS, MA
 import { devLogin, readLaunchToken } from './auth.ts';
 import { DEV_LOGIN } from './config.ts';
 import { av } from './launcher-av.ts';
+import { gameSound } from './launcher-sound.ts';
 import { bridge } from './launcher-bridge.ts';
 import { loadBoard, loadPrefs, loadStats, loadTimes, savePrefs } from './launcher.ts';
 import { forget, net } from './net.ts';
@@ -24,9 +25,9 @@ P.chat = '<path d="M4 5h16v11H9l-5 4z"/>'; P.eye = '<path d="M2 12s4-6 10-6 10 6
 
 /* ------------------------------------------------------------------ state */
 // saved: follows the player through the launcher, with a copy in this browser
-const KEY = 'apex-riot', SAVED = ['load', 'cards', 'size', 'smart', 'auto', 'gfx', 'music', 'eng', 'shouts', 'last'];
+const KEY = 'apex-riot', SAVED = ['load', 'cards', 'size', 'smart', 'auto', 'gfx', 'music', 'fx', 'eng', 'shouts', 'last'];
 const touch = matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch');
-const st = { screen: 'home', load: { driver: 'vix', body: 'volt', tires: 'street', glider: 'wing' }, cards: 'both', size: 'm', smart: null, auto: null, gfx: 'auto', music: 50, eng: 60, shouts: true, demo: false, last: { mode: 'gp', cc: 150, level: 'normal', items: 'all', track: 'harbor', fill: true, ranked: false } };
+const st = { screen: 'home', load: { driver: 'vix', body: 'volt', tires: 'street', glider: 'wing' }, cards: 'both', size: 'm', smart: null, auto: null, gfx: 'auto', music: 50, fx: 100, eng: 60, shouts: true, demo: false, last: { mode: 'gp', cc: 150, level: 'normal', items: 'all', track: 'harbor', fill: true, ranked: false } };
 const take = o => { for (const k of SAVED) if (o && o[k] !== undefined && o[k] !== null) st[k] = typeof st[k] === 'object' && st[k] ? { ...st[k], ...o[k] } : o[k]; };
 try { take(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* first visit */ }
 const save = () => { const o = Object.fromEntries(SAVED.map(k => [k, st[k]])); try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { /* private mode */ } savePrefs(o); };
@@ -38,7 +39,7 @@ const cards = new Map(), snd = new Sound(); let pics = null, R = null, stage = n
 const modes = Object.fromEntries(Object.entries(MODES).map(([k, v]) => [k, v.name]));
 const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'), tm = t => { if (!t) return '–'; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(2).padStart(5, '0')}`; };
 const maps = {}; function mapSvg(id, extra = '') { const m0 = maps[id] ||= (() => { const t = freshTrack(id); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of t.P) { a = Math.min(a, p.x); b = Math.min(b, p.z); c = Math.max(c, p.x); d = Math.max(d, p.z); } const m = 26; return { vb: [a - m, b - m, c - a + 2 * m, d - b + 2 * m].map(v => v.toFixed(0)).join(' '), path: 'M' + t.P.filter((_, k) => k % 5 === 0).map(p => `${p.x.toFixed(0)} ${p.z.toFixed(0)}`).join('L') + 'Z', at: `M${t.P[0].x} ${t.P[0].z - 14}v28` }; })(); return `<svg viewBox="${m0.vb}" aria-hidden="true"><path d="${m0.path}" fill="none" stroke="#141010" stroke-width="30" stroke-linejoin="round"/><path d="${m0.path}" fill="none" stroke="#fff" stroke-width="17" stroke-linejoin="round"/><path d="${m0.at}" stroke="#ff3a14" stroke-width="9"/>${extra}</svg>`; }
-const sndSet = () => { snd.shout = st.shouts; snd.set(true, av.get().gameVolume / 100, st.music / 100, st.eng / 100); }; av.onChange(sndSet);
+const sndSet = () => { snd.shout = st.shouts; snd.set(true, av.get().gameVolume / 100, st.music / 100, st.eng / 100, st.fx / 100); }; av.onChange(sndSet); gameSound.setup({ sample: () => snd.play('coin') });
 let toastT; const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); };
 const host = () => !!G.t && G.t.hostId === G.me.id, seated = () => !!G.t?.you, send = (type, m) => { try { G.room?.send(type, m); } catch { /* reconnecting */ } };
 const myBest = () => { const t = G.t; return t ? G.times[`${t.settings.track}-${t.settings.cc}`]?.find(x => x.id === G.me.id)?.time : 0; };
@@ -110,8 +111,8 @@ const chatRows = () => G.chat.slice(-80).map(c => c.sys ? `<p class="sys">${esc(
 function openSheet(k) {
   const fresh = !sheet; sheet = k; const E = $('#sheet'), inRace = st.screen === 'race'; if (inRace && fresh) pause(true); const solo = !!G.t?.solo;
   const done = `<div class="acts">${inRace ? `<button class="btn" data-a="leave">Leave race</button>${host() ? `${solo ? '<button class="btn" data-a="restart">Restart race</button>' : ''}<button class="btn" data-a="toLobby">${solo ? 'Lobby' : 'Everyone to lobby'}</button>` : ''}` : ''}<button class="btn go" style="flex:1" data-a="close">${inRace ? 'Back to the race' : 'Done'}</button></div>`;
-  const vid = `<h3>Player cameras</h3><div class="opt"><span>Where cameras show<small>Over the karts works like the seats in Low Tide</small></span>${seg('cards', { kart: 'Over karts', strip: 'Side', both: 'Both', off: 'Off' }, st.cards)}</div><div class="opt"><span>Camera size</span>${seg('size', { s: 'Small', m: 'Medium', l: 'Large' }, st.size)}</div>`, mix = `${rng('eng', 'Engines')}${rng('music', 'Music')}${sw('shouts', 'Driver shouts')}`;
-  const h = k === 'av' ? `<h2>Audio and video</h2><div class="opt"><span>Microphone, camera and volume<small>Your launcher settings, shared by every game</small></span><button class="btn" data-a="avOpen">Open settings</button></div>${vid}<h3>Sound mix</h3>${mix}${race ? '' : '<div class="opt"><span>Sound board<small>Hear every engine, item and tune in the game</small></span><button class="btn" data-a="sounds">Open</button></div>'}`
+  const vid = `<h3>Player cameras</h3><div class="opt"><span>Where cameras show<small>Over the karts works like the seats in Low Tide</small></span>${seg('cards', { kart: 'Over karts', strip: 'Side', both: 'Both', off: 'Off' }, st.cards)}</div><div class="opt"><span>Camera size</span>${seg('size', { s: 'Small', m: 'Medium', l: 'Large' }, st.size)}</div>`, mix = `<div class="opt"><span>All game sound<small>Used in every game</small></span>${gameSound.sliderHtml('All game sound')}</div>${rng('fx', 'Sound effects')}${rng('eng', 'Engines')}${rng('music', 'Music')}${sw('shouts', 'Driver shouts')}`;
+  const h = k === 'av' ? `<h2>Audio and video</h2><h3>Sound mix</h3>${mix}<h3>Voice and cameras</h3><div class="opt"><span>Microphone, camera and voice volume<small>Your launcher settings, shared by every game</small></span><button class="btn" data-a="avOpen">Open settings</button></div>${vid}${race ? '' : '<div class="opt"><span>Sound board<small>Hear every engine, item and tune in the game</small></span><button class="btn" data-a="sounds">Open</button></div>'}`
     : k === 'sounds' ? `<h2>Sound board</h2><p style="color:var(--dim)">Tap anything to hear it.</p>${BOARD.map(([t, l]) => `<h3>${t}</h3><div class="sb">${l.map(([p, n]) => `<button class="btn" data-p="${p}">${n}</button>`).join('')}</div>`).join('')}`
     : k === 'chat' ? `<h2>Chat</h2><div class="chat">${chatRows() || '<p class="sys">No messages yet.</p>'}</div><form class="say"><input maxlength="300" placeholder="Say something" aria-label="Message"><button class="btn go">Send</button></form>`
     : k === 'pause' ? `<h2>${solo ? 'Paused' : 'Driving settings'}</h2>${solo ? '' : '<p style="color:var(--dim)">The race keeps going for everyone else.</p>'}${race?.real < 0 ? '' : `${sw('smart', 'Smart steering', 'Keeps you on the road. Purple sparks are turned off, like the original.')}${sw('auto', 'Automatic gas')}${sw('demo', 'Drive for me', 'A computer takes your wheel until you turn this off')}`}<div class="opt"><span>Graphics</span>${seg('gfx', { auto: 'Auto', high: 'High', low: 'Low' }, st.gfx)}</div>${vid}${mix}`
